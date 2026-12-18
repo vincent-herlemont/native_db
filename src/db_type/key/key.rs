@@ -560,9 +560,9 @@ impl KeyRange {
             (Bound::Excluded(_), Bound::Unbounded) => {
                 unreachable!("Excluded => Unbounded bound is not supported")
             }
-            (Bound::Unbounded, Bound::Included(end)) => KeyRange::RangeTo(RangeTo {
-                end: { end.to_key() },
-            }),
+            (Bound::Unbounded, Bound::Included(end)) => {
+                KeyRange::RangeToInclusive(RangeToInclusive { end: end.to_key() })
+            }
             (Bound::Unbounded, Bound::Excluded(end)) => {
                 KeyRange::RangeTo(RangeTo { end: end.to_key() })
             }
