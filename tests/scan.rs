@@ -823,6 +823,97 @@ fn test_scan_range() {
     assert_eq!(result, vec![1, 2, 2], "range 0..=2 for nr");
 }
 
+#[test]
+fn test_scan_range_to_inclusive() {
+    // Reporter's case (#469): one item, pk 0, range(..=0) must return it.
+    let mut models = Models::new();
+    models.define::<ItemScanRange>().unwrap();
+    let db = Builder::new().create_in_memory(&models).unwrap();
+
+    let rw = db.rw_transaction().unwrap();
+    rw.insert(ItemScanRange {
+        id: 0,
+        nr: 0,
+        unique_nr: 0,
+    })
+    .unwrap();
+    rw.insert(ItemScanRange {
+        id: 1,
+        nr: 1,
+        unique_nr: 1,
+    })
+    .unwrap();
+    rw.insert(ItemScanRange {
+        id: 2,
+        nr: 1,
+        unique_nr: 2,
+    })
+    .unwrap();
+    rw.insert(ItemScanRange {
+        id: 3,
+        nr: 2,
+        unique_nr: 3,
+    })
+    .unwrap();
+    rw.commit().unwrap();
+
+    let r = db.r_transaction().unwrap();
+
+    fn ids(v: Vec<ItemScanRange>) -> Vec<u32> {
+        v.iter().map(|x| x.id).collect::<Vec<_>>()
+    }
+
+    let v: Vec<ItemScanRange> = r
+        .scan()
+        .primary()
+        .unwrap()
+        .range(..=0u32)
+        .unwrap()
+        .try_collect()
+        .unwrap();
+    assert_eq!(ids(v), vec![0], "primary ..=0");
+
+    let v: Vec<ItemScanRange> = r
+        .scan()
+        .primary()
+        .unwrap()
+        .range(..=2u32)
+        .unwrap()
+        .try_collect()
+        .unwrap();
+    assert_eq!(ids(v), vec![0, 1, 2], "primary ..=2");
+
+    let v: Vec<ItemScanRange> = r
+        .scan()
+        .primary()
+        .unwrap()
+        .range(..2u32)
+        .unwrap()
+        .try_collect()
+        .unwrap();
+    assert_eq!(ids(v), vec![0, 1], "primary ..2 stays exclusive");
+
+    let v: Vec<ItemScanRange> = r
+        .scan()
+        .secondary(ItemScanRangeKey::unique_nr)
+        .unwrap()
+        .range(..=2u32)
+        .unwrap()
+        .try_collect()
+        .unwrap();
+    assert_eq!(ids(v), vec![0, 1, 2], "unique_nr ..=2");
+
+    let v: Vec<ItemScanRange> = r
+        .scan()
+        .secondary(ItemScanRangeKey::nr)
+        .unwrap()
+        .range(..=1u32)
+        .unwrap()
+        .try_collect()
+        .unwrap();
+    assert_eq!(ids(v), vec![0, 1, 2], "nr ..=1");
+}
+
 #[derive(Serialize, Deserialize, Eq, PartialEq, Clone, Debug)]
 #[native_model(id = 4, version = 1)]
 #[native_db]
